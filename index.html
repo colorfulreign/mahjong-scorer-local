@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>国标麻将计分板</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: -apple-system, "Microsoft YaHei", "PingFang SC", sans-serif;
+  background: #0d0d1a; color: #e8d5b7;
+  min-height: 100vh; padding: 16px; max-width: 480px; margin: 0 auto;
+}
+
+/* 顶部 */
+.header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 20px 16px;
+  background: linear-gradient(135deg, #8B0000, #4a0000);
+  border-radius: 12px; margin-bottom: 16px;
+}
+.field-wind { display: flex; align-items: center; gap: 8px; }
+.wind-icon { font-size: 36px; }
+.wind-label { font-size: 22px; font-weight: bold; color: #ffd700; }
+.round-num { font-size: 20px; color: #ffd700; font-weight: bold; }
+
+/* 四人卡片 */
+.player-cards {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px;
+}
+.player-card {
+  background: #252547; border-radius: 12px; padding: 16px;
+  text-align: center; border: 2px solid transparent;
+  cursor: pointer; transition: all 0.2s;
+}
+.player-card.dealer { border-color: #ffd700; background: #2a2535; }
+.player-card.winner { border-color: #ff6b6b; background: #2a2025; }
+.player-wind { display: flex; justify-content: center; align-items: center; gap: 6px; margin-bottom: 4px; }
+.wind-emoji { font-size: 32px; }
+.dealer-badge {
+  background: #8B0000; color: #ffd700; font-size: 12px;
+  padding: 2px 8px; border-radius: 4px;
+}
+.player-name { font-size: 16px; color: #e8d5b7; display: block; margin: 4px 0; }
+.player-wind-label { font-size: 12px; color: #888; }
+.player-total { margin-top: 8px; display: flex; flex-direction: column; align-items: center; }
+.total-label { font-size: 11px; color: #888; }
+.total-score { font-size: 24px; font-weight: bold; }
+.total-score.pos { color: #ff6b6b; }
+.total-score.neg { color: #6bcb77; }
+.total-score.zero { color: #ccc; }
+
+/* 得分输入 */
+.card {
+  background: #1a1a2e; border-radius: 12px; padding: 16px; margin-bottom: 16px;
+}
+.section-title { font-size: 18px; font-weight: bold; color: #ffd700; margin-bottom: 16px; }
+.input-row {
+  display: flex; align-items: center; gap: 10px; padding: 10px 0;
+  border-bottom: 1px solid #333;
+}
+.input-row:last-child { border-bottom: none; }
+.input-player { display: flex; align-items: center; gap: 6px; width: 120px; flex-shrink: 0; }
+.input-wind-emoji { font-size: 26px; }
+.input-name { font-size: 15px; color: #e8d5b7; }
+.input-field-wrap { flex: 1; display: flex; justify-content: center; }
+.score-input {
+  background: #111128; color: #ffd700; border: 2px solid #8B0000;
+  border-radius: 8px; padding: 10px 16px; font-size: 24px;
+  text-align: center; width: 100px; outline: none; transition: border-color 0.2s;
+}
+.score-input:focus { border-color: #ffd700; }
+
+/* 校验提示 */
+.validation-msg { text-align: center; margin-top: 12px; }
+.validation-msg .ok { color: #6bcb77; font-size: 14px; }
+.validation-msg .err { color: #ff6b6b; font-size: 14px; }
+
+/* 快速模板 */
+.quick-fill { margin-top: 16px; padding-top: 14px; border-top: 1px solid #333; }
+.hint-text { font-size: 13px; color: #888; display: block; margin-bottom: 10px; }
+.quick-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.quick-btn {
+  font-size: 13px; background: #3a3a5c; color: #ccc; border: 1px solid #555;
+  border-radius: 8px; padding: 8px 14px; cursor: pointer;
+}
+.quick-btn:hover { background: #4a4a7c; }
+
+/* 按钮 */
+.actions { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+button {
+  border: none; border-radius: 10px; padding: 16px; font-size: 18px;
+  cursor: pointer; font-weight: bold; transition: opacity 0.2s;
+}
+button:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-primary { background: linear-gradient(135deg, #8B0000, #c41e3a); color: #ffd700; }
+.btn-secondary { background: #3a3a5c; color: #ccc; border: 1px solid #555; }
+.btn-danger { background: transparent; color: #999; border: 1px solid #555; }
+
+/* 历史记录 */
+.empty-hint { text-align: center; color: #666; font-size: 14px; padding: 24px; }
+.round-record { padding: 14px 0; border-bottom: 1px solid #333; }
+.round-record:last-child { border-bottom: none; }
+.record-header { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.record-round { font-size: 15px; color: #ffd700; font-weight: bold; }
+.record-wind { font-size: 13px; color: #888; }
+.record-winner { font-size: 13px; color: #ff6b6b; }
+.record-scores { display: flex; flex-wrap: wrap; gap: 12px; padding-left: 4px; }
+.record-score { font-size: 13px; }
+.record-score.pos { color: #ff6b6b; }
+.record-score.neg { color: #6bcb77; }
+.record-score.zero { color: #666; }
+
+/* 弹窗 */
+.modal-overlay {
+  display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.7); z-index: 100; justify-content: center; align-items: center;
+}
+.modal-overlay.show { display: flex; }
+.modal {
+  background: #1a1a2e; border-radius: 12px; padding: 24px; max-width: 340px; width: 90%;
+  text-align: center; border: 1px solid #8B0000;
+}
+.modal-title { font-size: 18px; color: #ffd700; margin-bottom: 12px; }
+.modal-text { font-size: 15px; color: #e8d5b7; margin-bottom: 20px; }
+.modal-btns { display: flex; gap: 10px; justify-content: center; }
+.modal-btn {
+  border: none; border-radius: 8px; padding: 10px 24px; font-size: 15px; cursor: pointer;
+}
+.modal-btn.confirm { background: #8B0000; color: #ffd700; }
+.modal-btn.cancel { background: #3a3a5c; color: #ccc; }
+
+/* 结算面板 */
+.summary-section { margin-bottom: 16px; }
+.summary-table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+.summary-table th, .summary-table td {
+  padding: 8px 6px; text-align: center; font-size: 13px;
+}
+.summary-table th { color: #888; border-bottom: 1px solid #333; }
+.summary-table td { color: #e8d5b7; border-bottom: 1px solid #222; }
+.summary-table .rank-1 { color: #ffd700; font-weight: bold; }
+.summary-table .rank-2 { color: #c0c0c0; }
+.summary-table .rank-3 { color: #cd7f32; }
+.summary-table .pos { color: #ff6b6b; }
+.summary-table .neg { color: #6bcb77; }
+</style>
+</head>
+<body>
+
+<!-- 顶部 -->
+<div class="header">
+  <div class="field-wind">
+    <span class="wind-icon" id="fieldWindIcon">🀀</span>
+    <span class="wind-label" id="fieldWindLabel">东风圈</span>
+  </div>
+  <div class="round-info">
+    <span class="round-num" id="roundNum">第 1 局</span>
+  </div>
+</div>
+
+<!-- 四人卡片 -->
+<div class="player-cards" id="playerCards"></div>
+
+<!-- 得分输入 -->
+<div class="card">
+  <div class="section-title" id="inputTitle">第 1 局 得分输入</div>
+  <div id="inputRows"></div>
+  <div class="validation-msg" id="validationMsg"></div>
+  <div class="quick-fill">
+    <span class="hint-text">快速模板：</span>
+    <div class="quick-btns">
+      <span class="quick-btn" data-type="selfDraw">自摸 +24/-8</span>
+      <span class="quick-btn" data-type="ronDealer">庄点炮 -24/+24</span>
+      <span class="quick-btn" data-type="ronOther">闲点炮 -12/+12</span>
+    </div>
+  </div>
+</div>
+
+<!-- 操作 -->
+<div class="actions">
+  <button class="btn-primary" id="btnNextRound" disabled>下一局 ▶</button>
+  <button class="btn-secondary" id="btnAdvanceWind">手动推进场风</button>
+  <button class="btn-danger" id="btnEndGame">结束对局</button>
+</div>
+
+<!-- 历史 -->
+<div class="card">
+  <div class="section-title">📋 本场记录</div>
+  <div id="historyList"><div class="empty-hint">暂无记录，输入得分后开始</div></div>
+</div>
+
+<!-- 确认弹窗 -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div class="modal-title" id="modalTitle"></div>
+    <div class="modal-text" id="modalText"></div>
+    <div class="modal-btns">
+      <button class="modal-btn cancel" id="modalCancel">取消</button>
+      <button class="modal-btn confirm" id="modalConfirm">确定</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const WINDS = ['东', '南', '西', '北'];
+const WIND_EMOJI = { '东': '🀀', '南': '🀁', '西': '🀂', '北': '🀃' };
+const STORAGE_KEY = 'mahjong_game_local';
+
+// 游戏状态
+let game = {
+  players: ['玩家1', '玩家2', '玩家3', '玩家4'],
+  dealer: 0,
+  fieldWind: '东',
+  roundNum: 1,
+  totalScores: [0, 0, 0, 0],
+  rounds: []
+};
+
+let currentWinner = -1;
+
+// 工具函数
+function getWindEmoji(w) { return WIND_EMOJI[w] || '🀄'; }
+
+function getSeatWinds(dealerIdx) {
+  return Array.from({length:4}, (_,i) => WINDS[(i - dealerIdx + 4) % 4]);
+}
+
+function getNextDealer(currentDealer, winnerIdx) {
+  return winnerIdx === currentDealer ? currentDealer : (currentDealer + 1) % 4;
+}
+
+function getNextFieldWind(currentFieldWind, currentDealer, nextDealer) {
+  if (currentDealer === 3 && nextDealer === 0) {
+    const idx = WINDS.indexOf(currentFieldWind);
+    return idx < 3 ? WINDS[idx + 1] : '终';
+  }
+  return currentFieldWind;
+}
+
+function findWinner(scores) {
+  return scores.reduce((maxI, s, i, arr) => s > arr[maxI] ? i : maxI, 0);
+}
+
+// 存储
+function saveGame() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({
+    players: game.players, dealer: game.dealer,
+    fieldWind: game.fieldWind, roundNum: game.roundNum,
+    totalScores: [...game.totalScores], rounds: game.rounds
+  }));
+}
+
+function loadGame() {
+  const data = localStorage.getItem(STORAGE_KEY);
+  if (data) {
+    const saved = JSON.parse(data);
+    game.players = saved.players;
+    game.dealer = saved.dealer;
+    game.fieldWind = saved.fieldWind;
+    game.roundNum = saved.roundNum;
+    game.totalScores = saved.totalScores;
+    game.rounds = saved.rounds || [];
+    return true;
+  }
+  return false;
+}
+
+function clearGameStorage() { localStorage.removeItem(STORAGE_KEY); }
+
+// 渲染
+function renderAll() {
+  renderHeader();
+  renderCards();
+  renderInputs();
+  renderHistory();
+}
+
+function renderHeader() {
+  document.getElementById('fieldWindIcon').textContent = getWindEmoji(game.fieldWind);
+  document.getElementById('fieldWindLabel').textContent = game.fieldWind + '风圈';
+  document.getElementById('roundNum').textContent = '第 ' + game.roundNum + ' 局';
+  document.getElementById('inputTitle').textContent = '第 ' + game.roundNum + ' 局 得分输入';
+}
+
+function renderCards() {
+  const seatWinds = getSeatWinds(game.dealer);
+  const container = document.getElementById('playerCards');
+  container.innerHTML = game.players.map((name, i) => {
+    const total = game.totalScores[i];
+    const cls = ['player-card'];
+    if (i === game.dealer) cls.push('dealer');
+    if (i === currentWinner) cls.push('winner');
+    const totalCls = total > 0 ? 'pos' : total < 0 ? 'neg' : 'zero';
+    const totalStr = (total >= 0 ? '+' : '') + total;
+    return `
+      <div class="${cls.join(' ')}" data-idx="${i}">
+        <div class="player-wind">
+          <span class="wind-emoji">${getWindEmoji(seatWinds[i])}</span>
+          ${i === game.dealer ? '<span class="dealer-badge">庄</span>' : ''}
+        </div>
+        <span class="player-name">${name}</span>
+        <span class="player-wind-label">${seatWinds[i]}家</span>
+        <div class="player-total">
+          <span class="total-label">总分</span>
+          <span class="total-score ${totalCls}">${totalStr}</span>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function renderInputs() {
+  const seatWinds = getSeatWinds(game.dealer);
+  const container = document.getElementById('inputRows');
+  container.innerHTML = game.players.map((name, i) => `
+    <div class="input-row">
+      <div class="input-player">
+        <span class="input-wind-emoji">${getWindEmoji(seatWinds[i])}</span>
+        <span class="input-name">${name}</span>
+      </div>
+      <div class="input-field-wrap">
+        <input class="score-input" type="number" data-idx="${i}" placeholder="0" value="" step="1">
+      </div>
+    </div>
+  `).join('');
+
+  // 绑定输入事件
+  container.querySelectorAll('.score-input').forEach(input => {
+    input.addEventListener('input', validateScores);
+    input.addEventListener('focus', () => input.select());
+  });
+}
+
+function renderHistory() {
+  const container = document.getElementById('historyList');
+  if (game.rounds.length === 0) {
+    container.innerHTML = '<div class="empty-hint">暂无记录，输入得分后开始</div>';
+    return;
+  }
+  container.innerHTML = game.rounds.map(r => `
+    <div class="round-record">
+      <div class="record-header">
+        <span class="record-round">第${r.roundNum}局</span>
+        <span class="record-wind">🀀 ${r.fieldWind}风圈</span>
+        <span class="record-winner">🏆 ${r.winnerName}</span>
+      </div>
+      <div class="record-scores">
+        ${r.displayScores.map(s => {
+          const cls = s.score > 0 ? 'pos' : s.score < 0 ? 'neg' : 'zero';
+          return `<span class="record-score ${cls}">${s.name} ${s.score >= 0 ? '+' : ''}${s.score}</span>`;
+        }).join('')}
+      </div>
+    </div>
+  `).join('');
+}
+
+// 校验
+function validateScores() {
+  const inputs = document.querySelectorAll('.score-input');
+  const vals = [];
+  let allFilled = true;
+
+  inputs.forEach(inp => {
+    const v = parseInt(inp.value);
+    if (isNaN(v) || inp.value === '') {
+      allFilled = false;
+      vals.push(0);
+    } else {
+      vals.push(v);
+    }
+  });
+
+  const sum = vals.reduce((a,b) => a+b, 0);
+
+  const btn = document.getElementById('btnNextRound');
+  const msg = document.getElementById('validationMsg');
+
+  if (!allFilled) {
+    msg.innerHTML = '<span class="err">请填写所有得分</span>';
+    btn.disabled = true;
+    currentWinner = -1;
+  } else if (sum !== 0) {
+    msg.innerHTML = `<span class="err">得分和不等于0 (当前和: ${sum >= 0 ? '+' : ''}${sum})</span>`;
+    btn.disabled = true;
+    currentWinner = -1;
+  } else {
+    currentWinner = findWinner(vals);
+    msg.innerHTML = `<span class="ok">✓ 校验通过 — 和牌者：${game.players[currentWinner]}</span>`;
+    btn.disabled = false;
+  }
+  renderCards();
+}
+
+// 快速填分
+document.querySelector('.quick-fill').addEventListener('click', (e) => {
+  if (!e.target.classList.contains('quick-btn')) return;
+  const type = e.target.dataset.type;
+  const inputs = document.querySelectorAll('.score-input');
+  inputs.forEach(inp => inp.value = '');
+
+  const dealer = game.dealer;
+
+  if (type === 'selfDraw') {
+    inputs[dealer].value = '24';
+    inputs.forEach((inp, i) => { if (i !== dealer) inp.value = '-8'; });
+  } else if (type === 'ronDealer') {
+    inputs[dealer].value = '-24';
+    inputs[(dealer + 1) % 4].value = '24';
+  } else if (type === 'ronOther') {
+    inputs[dealer].value = '-12';
+    inputs[(dealer + 1) % 4].value = '12';
+  }
+  validateScores();
+});
+
+// 下一局
+document.getElementById('btnNextRound').addEventListener('click', () => {
+  const inputs = document.querySelectorAll('.score-input');
+  const scores = Array.from(inputs).map(inp => parseInt(inp.value) || 0);
+  const winnerIdx = findWinner(scores);
+
+  const record = {
+    roundNum: game.roundNum,
+    fieldWind: game.fieldWind,
+    dealer: game.dealer,
+    winner: winnerIdx,
+    winnerName: game.players[winnerIdx],
+    scores: [...scores],
+    displayScores: game.players.map((name, i) => ({ name, score: scores[i] }))
+  };
+
+  game.rounds.push(record);
+  game.totalScores = game.totalScores.map((t, i) => t + scores[i]);
+
+  const nextDealer = getNextDealer(game.dealer, winnerIdx);
+  const nextFieldWind = getNextFieldWind(game.fieldWind, game.dealer, nextDealer);
+
+  game.dealer = nextDealer;
+  game.fieldWind = nextFieldWind;
+  game.roundNum++;
+
+  currentWinner = -1;
+  saveGame();
+  renderAll();
+  document.getElementById('validationMsg').innerHTML = '';
+  document.getElementById('btnNextRound').disabled = true;
+
+  if (nextFieldWind === '终') {
+    game.fieldWind = '北'; // 修正显示
+    showSummary();
+  }
+});
+
+// 手动推进场风
+document.getElementById('btnAdvanceWind').addEventListener('click', () => {
+  const idx = WINDS.indexOf(game.fieldWind);
+  if (idx < 3) {
+    game.fieldWind = WINDS[idx + 1];
+    saveGame();
+    renderAll();
+  }
+});
+
+// 结束对局
+document.getElementById('btnEndGame').addEventListener('click', () => {
+  showModal('结束对局',
+    `确定结束吗？当前打到第${game.roundNum}局。结束后数据将被清除。`,
+    () => {
+      clearGameStorage();
+      game = {
+        players: ['玩家1', '玩家2', '玩家3', '玩家4'],
+        dealer: 0, fieldWind: '东', roundNum: 1,
+        totalScores: [0,0,0,0], rounds: []
+      };
+      currentWinner = -1;
+      renderAll();
+      document.getElementById('validationMsg').innerHTML = '';
+      document.getElementById('btnNextRound').disabled = true;
+    }
+  );
+});
+
+// 结算面板
+function showSummary() {
+  const total = game.totalScores;
+  const players = game.players;
+  const ranked = players.map((name, i) => ({ name, score: total[i], idx: i }))
+    .sort((a, b) => b.score - a.score);
+
+  const rows = ranked.map((p, i) => {
+    const rankCls = i === 0 ? 'rank-1' : i === 1 ? 'rank-2' : i === 2 ? 'rank-3' : '';
+    const scoreCls = p.score > 0 ? 'pos' : p.score < 0 ? 'neg' : 'zero';
+    return `<tr>
+      <td class="${rankCls}">${i+1}</td>
+      <td>${p.name}</td>
+      <td class="${scoreCls}">${p.score >= 0 ? '+' : ''}${p.score}</td>
+    </tr>`;
+  }).join('');
+
+  const summaryHTML = `
+    <div class="card summary-section">
+      <div class="section-title">🏆 对局结束 — 最终排名</div>
+      <table class="summary-table">
+        <thead><tr><th>排名</th><th>玩家</th><th>总分</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+  `;
+
+  document.querySelector('.actions').insertAdjacentHTML('beforebegin', summaryHTML);
+  renderAll();
+
+  // 重置
+  clearGameStorage();
+  game = {
+    players: [...game.players],
+    dealer: 0, fieldWind: '东', roundNum: 1,
+    totalScores: [0,0,0,0], rounds: []
+  };
+  currentWinner = -1;
+  document.getElementById('btnNextRound').disabled = true;
+}
+
+// 弹窗
+let modalCallback = null;
+
+function showModal(title, text, onConfirm) {
+  document.getElementById('modalTitle').textContent = title;
+  document.getElementById('modalText').textContent = text;
+  document.getElementById('modalOverlay').classList.add('show');
+  modalCallback = onConfirm;
+}
+
+document.getElementById('modalConfirm').addEventListener('click', () => {
+  document.getElementById('modalOverlay').classList.remove('show');
+  if (modalCallback) modalCallback();
+  modalCallback = null;
+});
+
+document.getElementById('modalCancel').addEventListener('click', () => {
+  document.getElementById('modalOverlay').classList.remove('show');
+  modalCallback = null;
+});
+
+// 初始化
+if (loadGame()) console.log('已恢复上次对局');
+renderAll();
+
+// 页面关闭前自动保存
+window.addEventListener('beforeunload', () => saveGame());
+</script>
+</body>
+</html>
